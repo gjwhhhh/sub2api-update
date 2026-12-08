@@ -388,7 +388,7 @@ func (s *AccountTestService) SendCodexEvaluation(ctx context.Context, id int64, 
 	if chat {
 		applyOpenCodeUpstreamUserAgent(account, apiURL, req.Header)
 	}
-	credentialAccount.ApplyHeaderOverrides(req.Header)
+	credentialAccount.ApplyHeaderOverrides(req.Context(), req.Header)
 	if chat {
 		applyOpenCodeSessionHeader(nil, account, apiURL, req.Header, body, encoded)
 	}
@@ -558,7 +558,7 @@ func (s *AccountTestService) sendCodexAnthropicEvaluation(ctx context.Context, a
 		req.Header.Set("anthropic-beta", claude.APIKeyBetaHeader)
 		setAnthropicAPIKeyAuthHeader(req.Header, credentialAccount, authToken, baseURL)
 	}
-	credentialAccount.ApplyHeaderOverrides(req.Header)
+	credentialAccount.ApplyHeaderOverrides(req.Context(), req.Header)
 
 	proxyURL := ""
 	if account.ProxyID != nil && account.Proxy != nil {
@@ -682,7 +682,7 @@ func (s *AccountTestService) sendCodexGeminiEvaluation(ctx context.Context, acco
 		req.Header.Set("Accept", "text/event-stream")
 		req.Header.Set("x-goog-api-key", apiKey)
 	}
-	credentialAccount.ApplyHeaderOverrides(req.Header)
+	credentialAccount.ApplyHeaderOverrides(req.Context(), req.Header)
 
 	proxyURL := ""
 	if account.ProxyID != nil && account.Proxy != nil {

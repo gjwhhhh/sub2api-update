@@ -34,7 +34,8 @@ async function onStepUp(event: MessageEvent) {
 }
 const pageTheme = ref<'light' | 'dark'>(detectTheme())
 // Resolve in the browser so a reverse proxy cannot discard the external port.
-const embeddedUrl = computed(() => buildEmbeddedUrl('/codex-eval', undefined, undefined, pageTheme.value, locale.value))
+const evaluationUrl = new URL('/codex-eval', window.location.origin).href
+const embeddedUrl = computed(() => buildEmbeddedUrl(evaluationUrl, undefined, undefined, pageTheme.value, locale.value))
 let themeObserver: MutationObserver | null = null
 onMounted(() => {
   window.addEventListener('message', onStepUp)

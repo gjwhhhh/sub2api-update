@@ -135,15 +135,23 @@ class ReleaseMatrixTest(unittest.TestCase):
     def test_custom_plan_binds_tag_and_preserves_host_semver(self):
         for dry_run in (False, True):
             with self.subTest(dry_run=dry_run):
+                release.VERSION_FILE.write_text('0.2.28+custom.1\n')
                 Path('outputs').write_text('')
                 with patch.dict(os.environ, {'GITHUB_OUTPUT': 'outputs'}), patch.object(subprocess, 'check_output', return_value='a' * 40 + '\n'):
-                    release.plan(argparse.Namespace(ref='custom-v0.2.21.1', dry_run=dry_run, simple=False))
+                    release.plan(argparse.Namespace(ref='custom-v0.2.28.1', dry_run=dry_run, simple=False, allow_version_mismatch=False))
                 output = dict(line.split('=', 1) for line in Path('outputs').read_text().splitlines())
-                self.assertEqual(output['tag'], 'custom-v0.2.21.1')
-                self.assertEqual(output['version'], '0.2.21-custom.1')
-                self.assertEqual(output['host_version'], '0.2.21+custom.1')
+                self.assertEqual(output['tag'], 'custom-v0.2.28.1')
+                self.assertEqual(output['version'], '0.2.28-custom.1')
+                self.assertEqual(output['host_version'], '0.2.28+custom.1')
                 self.assertEqual(output['custom'], 'true')
-                self.assertEqual(release.VERSION_FILE.read_text(), '0.2.21+custom.1\n')
+                self.assertEqual(release.VERSION_FILE.read_text(), '0.2.28+custom.1\n')
+
+    def test_custom_tag_push_rejects_artifact_version_in_version_file(self):
+        release.VERSION_FILE.write_text('0.2.28-custom.1\n')
+        args = argparse.Namespace(ref='custom-v0.2.28.1', dry_run=False, simple=False, allow_version_mismatch=False)
+        with patch.object(subprocess, 'check_output', return_value='a' * 40 + '\n'):
+            with self.assertRaisesRegex(ValueError, r"expected '0\.2\.28\+custom\.1'"):
+                release.plan(args)
 
     def test_custom_release_notes_bind_verified_artifacts(self):
         self.fixture_artifacts(version='0.2.21-custom.1')
@@ -186,8 +194,24 @@ class ReleaseMatrixTest(unittest.TestCase):
         subprocess.run(['git', 'tag', 'custom-v0.2.21.12'], check=True)
         self.assertEqual(subprocess.check_output(['sh', str(script)], text=True).strip(), '0.2.21+custom.12')
 
+    def test_tag_push_requires_committed_version_to_match_tag(self):
+        release.VERSION_FILE.write_text('9.8.6\n')
+        args = argparse.Namespace(ref='v9.8.7', dry_run=False, simple=False, allow_version_mismatch=False)
+        with patch.object(subprocess, 'check_output', return_value='a' * 40 + '\n'):
+            with self.assertRaisesRegex(ValueError, "is '9.8.6', expected '9.8.7'"):
+                release.plan(args)
+
+    def test_manual_release_of_older_tag_warns_and_uses_tag_version(self):
+        release.VERSION_FILE.write_text('9.8.6\n')
+        args = argparse.Namespace(ref='v9.8.7', dry_run=False, simple=False, allow_version_mismatch=True)
+        with patch.dict(os.environ, {'GITHUB_OUTPUT': 'outputs'}), patch.object(subprocess, 'check_output', return_value='a' * 40 + '\n'):
+            release.plan(args)
+        output = dict(line.split('=', 1) for line in Path('outputs').read_text().splitlines())
+        self.assertEqual(output['version'], '9.8.7')
+        self.assertEqual(release.VERSION_FILE.read_text(), '9.8.7\n')
+
     def test_plan_requires_a_tag_for_publication(self):
-        args = argparse.Namespace(ref='main', dry_run=False, simple=False)
+        args = argparse.Namespace(ref='main', dry_run=False, simple=False, allow_version_mismatch=False)
         with patch.object(subprocess, 'check_output', return_value='a' * 40 + '\n'):
             with self.assertRaisesRegex(ValueError, 'version tag'):
                 release.plan(args)

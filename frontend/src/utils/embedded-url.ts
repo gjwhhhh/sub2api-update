@@ -22,7 +22,7 @@ export function buildEmbeddedUrl(
 ): string {
   if (!baseUrl) return baseUrl
   try {
-    const url = new URL(baseUrl, typeof window !== 'undefined' ? window.location.origin : undefined)
+    const url = new URL(baseUrl)
     if (userId) {
       url.searchParams.set(EMBEDDED_USER_ID_QUERY_KEY, String(userId))
     }
